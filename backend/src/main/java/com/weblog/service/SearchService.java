@@ -36,19 +36,24 @@ public class SearchService {
         String[] terms = query.trim().split("\\s+");
         List<String> keywords = new ArrayList<>();
         for (String t : terms) {
-            if (t.isBlank()) continue;
-            // ILIKE 中的 % 和 _ 是通配符，转义为字面量，
-            // 避免搜 "100%" 或 "user_name" 时行为异常。
-            keywords.add(t.replace("\\", "\\\\")
-                    .replace("%", "\\%")
-                    .replace("_", "\\_"));
+            String word = t.trim();
+            if (word.isEmpty()) continue;
+            // 关键词中若含 \u0001 会破坏分隔，直接剔除这个控制字符
+            word = word.replace("\u0001", "");
+            if (word.isEmpty()) continue;
+            keywords.add(word);
             if (keywords.size() >= 5) break;
         }
         if (keywords.isEmpty()) {
             return Page.empty(pageable);
         }
 
-        return articleRepository.searchByQuery(keywords, pageable).map(this::toSummary);
+        // 原生 SQL 里用 string_to_array 接收关键词，
+        // 比直接绑定 List 参数更稳妥（Hibernate 对数组类型支持不稳定）。
+        // 用 \u0001 作为分隔符，避免与用户输入的普通字符冲突。
+        String packed = String.join("\u0001", keywords);
+
+        return articleRepository.searchByQuery(packed, pageable).map(this::toSummary);
     }
 
     private ArticleSummary toSummary(Article a) {

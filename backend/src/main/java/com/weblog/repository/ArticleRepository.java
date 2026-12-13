@@ -34,50 +34,50 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
     /**
      * 文章搜索：全文检索 + 模糊匹配双通道，支持多关键词（空格分隔）。
      *
-     * 匹配规则（每个关键词都必须命中，可分别落在标题/正文/摘要中）：
-     *   - 全文检索 search_vector @@ plainto_tsquery
-     *   - 或 ILIKE %kw% 子串匹配，支持 "spri" 命中 "Spring"
-     *
-     * 排序：标题命中数多的优先 > 全文相关度 > 标题前缀命中 > 发布时间倒序
+     * 关键词以 \u0001 分隔从调用方传入，SQL 内用 string_to_array 还原为数组。
+     * 每个关键词都必须命中，可分别落在标题/正文/摘要中。
      */
     @Query(value = """
-        SELECT a.* FROM articles a
-        WHERE a.status = 'published'
-          AND a.published_at IS NOT NULL
-          AND (
-            SELECT bool_and(
-                     a.search_vector @@ plainto_tsquery('simple', kw)
-                  OR a.title   ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
-                  OR a.content ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
-                  OR a.excerpt ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
-                 )
-            FROM unnest(CAST(:keywords AS text[])) AS kw
-          )
-        ORDER BY
-          -- 标题命中关键词的个数越多越靠前
-          (
-            SELECT COUNT(*)
-            FROM unnest(CAST(:keywords AS text[])) AS kw
-            WHERE a.title ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
-          ) DESC,
-          -- 全文检索相关度
-          ts_rank(a.search_vector, plainto_tsquery('simple', array_to_string(CAST(:keywords AS text[]), ' '))) DESC,
-          a.published_at DESC
+        WITH kw AS (
+          SELECT unnest(string_to_array(CAST(:packed AS text), chr(1))) AS k
+        ),
+        matched AS (
+          SELECT a.*,
+                 (SELECT COUNT(*) FROM kw
+                   WHERE a.title ILIKE CONCAT('%', kw.k, '%')) AS title_hits
+          FROM articles a
+          WHERE a.status = 'published'
+            AND a.published_at IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM kw
+              WHERE NOT (
+                    a.title   ILIKE CONCAT('%', kw.k, '%')
+                 OR a.content ILIKE CONCAT('%', kw.k, '%')
+                 OR COALESCE(a.excerpt, '') ILIKE CONCAT('%', kw.k, '%')
+                 OR a.search_vector @@ plainto_tsquery('simple', kw.k)
+              )
+            )
+        )
+        SELECT * FROM matched
+        ORDER BY title_hits DESC, published_at DESC
         """,
         countQuery = """
+        WITH kw AS (
+          SELECT unnest(string_to_array(CAST(:packed AS text), chr(1))) AS k
+        )
         SELECT COUNT(*) FROM articles a
         WHERE a.status = 'published'
           AND a.published_at IS NOT NULL
-          AND (
-            SELECT bool_and(
-                     a.search_vector @@ plainto_tsquery('simple', kw)
-                  OR a.title   ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
-                  OR a.content ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
-                  OR a.excerpt ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
-                 )
-            FROM unnest(CAST(:keywords AS text[])) AS kw
+          AND NOT EXISTS (
+            SELECT 1 FROM kw
+            WHERE NOT (
+                  a.title   ILIKE CONCAT('%', kw.k, '%')
+               OR a.content ILIKE CONCAT('%', kw.k, '%')
+               OR COALESCE(a.excerpt, '') ILIKE CONCAT('%', kw.k, '%')
+               OR a.search_vector @@ plainto_tsquery('simple', kw.k)
+            )
           )
         """,
         nativeQuery = true)
-    Page<Article> searchByQuery(@Param("keywords") List<String> keywords, Pageable pageable);
+    Page<Article> searchByQuery(@Param("packed") String packed, Pageable pageable);
 }
