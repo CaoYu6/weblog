@@ -1,4 +1,4 @@
-﻿# Weblog 部署包 - 快速开始
+# Weblog 部署包 - 快速开始
 
 ## 三步部署
 
@@ -84,3 +84,4 @@ docker exec weblog-nginx nginx -s reload
 ## 部署记录
 
 - 2025-12-14：配置 Webhook 自动部署，验证完整链路
+- 2026-12-14 03:30：重新触发自动部署验证
