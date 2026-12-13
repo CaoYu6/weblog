@@ -13,7 +13,7 @@
 └────────┬─────────┘
          ▼
 ┌──────────────────────────────────┐
-│  CI 门禁（.gitee/workflows/）     │
+│  CI 门禁（.github/workflows/）     │
 │  · backend.yml：编译 + 单元测试   │
 │  · frontend.yml：tsc + next build│
 │  任一失败 → 合并按钮不可点        │
@@ -41,7 +41,7 @@
 | 层级 | 位置 | 作用 | 能否绕过 |
 |------|------|------|----------|
 | **本地 pre-push** | `.git/hooks/pre-push` | 推送前编译/类型检查，早发现错误 | ✅ `--no-verify` 可绕过 |
-| **服务端 CI** | `.gitee/workflows/*.yml` | 真正门禁，失败则禁止合并 | ❌ 无法绕过 |
+| **服务端 CI** | `.github/workflows/*.yml` | 真正门禁，失败则禁止合并 | ❌ 无法绕过 |
 | **分支保护** | 代码平台设置 | 禁止直推 main、强制 MR | ❌ 管理员可关闭 |
 
 > ⚠️ **只有服务端 CI 和分支保护算真正的门禁**。本地钩子只是个人习惯养成工具。
@@ -58,10 +58,8 @@ git commit -m "chore: 初始化项目"
 ### 关联远程仓库
 
 ```bash
-# Gitee
-git remote add origin https://gitee.com/你的用户名/weblog.git
-# 或阿里云 Codeup
-# git remote add origin https://codeup.aliyun.com/你的组织/weblog.git
+# GitHub
+git remote add origin https://github.com/你的用户名/weblog.git
 
 git push -u origin main
 ```
@@ -76,37 +74,41 @@ chmod +x .git/hooks/pre-push
 
 ## 四、代码平台设置
 
-以下以 **Gitee** 为例，Codeup / Gitea / GitHub 设置大同小异。
+以下以 **GitHub** 为例。
 
 ### 1. 开启分支保护
 
-仓库 → 管理 → 分支设置 → 保护分支 → 新建
+仓库 → **Settings** → **Branches** → **Add branch protection rule**
 
-- 分支：`main`
-- 允许推送：**仅允许管理员**
-- 允许合并：所有人
-- 要求 PR 审批：至少 1 人（单人项目可关闭）
-- **要求流水线通过**：✅ 勾选
+- Branch name pattern：`main`
+- ✅ **Require a pull request before merging**
+- ✅ **Require status checks to pass before merging**
+  - 搜索并勾选：`build-and-test`（后端）、`build`（前端）
+- ✅ Do not allow bypassing the above settings（管理员也不能绕过）
 
 > 这一步是门禁生效的关键。没有它，CI 失败也能强行合并。
 
-### 2. 配置流水线
+### 2. 启用 Actions
 
-项目已包含 `.gitee/workflows/backend.yml` 与 `frontend.yml`，push 后 Gitee Go 会自动识别。
+项目已包含 `.github/workflows/backend.yml` 与 `frontend.yml`，push 后自动运行。
 
-在「流水线」页面确认两个任务已启用即可。
+仓库 → **Actions** 标签页确认两个 workflow 已出现。
+
+> ⚠️ 首次运行需在 Settings → Actions → General 中允许 Actions 执行。
 
 ### 3. 配置 Webhook
 
-仓库 → 管理 → WebHooks → 添加
+仓库 → **Settings** → **Webhooks** → **Add webhook**
 
 | 字段 | 值 |
 |------|-----|
-| URL | `http://8.137.53.45:9000/hooks/weblog-deploy` |
-| 密码/密钥 | 安装脚本输出的 `WEBHOOK_SECRET` |
-| 触发事件 | Push（仅 `main`） |
+| Payload URL | `http://8.137.53.45:9000/hooks/weblog-deploy` |
+| Content type | `application/json` |
+| Secret | 安装脚本输出的 `WEBHOOK_SECRET` |
+| Which events | **Just the push event** |
+| Active | ✅ |
 
-> Gitee 的密钥会放在 `X-Gitee-Token` 请求头，webhook 服务用它做 HMAC-SHA256 校验。
+> GitHub 会用 `X-Hub-Signature-256` 头发送 `sha256=<hex>` 签名，webhook 服务的 `payload-hmac-sha256` 规则会自动校验。
 
 ## 五、服务器端配置
 
@@ -119,7 +121,7 @@ chmod +x .git/hooks/pre-push
 ```bash
 cd /opt/weblog
 git init
-git remote add origin https://gitee.com/你的用户名/weblog.git
+git remote add origin https://github.com/你的用户名/weblog.git
 git fetch origin
 git reset --hard origin/main
 ```
@@ -146,7 +148,7 @@ sh scripts/setup-webhook.sh
 
 阿里云安全组放行 **9000**（Webhook 端口）。
 
-更安全的做法：只允许 Gitee 的出口 IP 访问，避免公网暴露。
+更安全的做法：只允许 GitHub 的出口 IP 访问，避免公网暴露。
 
 ## 六、日常开发流程
 
@@ -192,7 +194,7 @@ sh scripts/deploy-on-server.sh
 ## 八、常见问题
 
 **Q：CI 一直排队或失败，提示 Maven 下载超时**
-A：检查 `.gitee/workflows/backend.yml` 中的阿里云镜像配置是否生效。
+A：检查 `.github/workflows/backend.yml` 中的阿里云镜像配置是否生效。
 
 **Q：Webhook 触发了但没部署**
 A：`tail -f /var/log/weblog-deploy.log`。常见原因是 `.env` 缺失或存在未提交的本地改动（脚本会拒绝覆盖）。

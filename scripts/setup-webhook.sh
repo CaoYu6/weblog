@@ -1,7 +1,7 @@
 #!/bin/sh
 # ============================================================
-#  Webhook 接收服务安装脚本
-#  使用 adnanh/webhook：轻量、单二进制、支持签名校验
+#  Webhook 接收服务安装脚本（GitHub 版本）
+#  使用 adnanh/webhook，校验 X-Hub-Signature-256
 #  在服务器上以 root 执行：sh scripts/setup-webhook.sh
 # ============================================================
 set -e
@@ -19,6 +19,7 @@ if ! command -v webhook >/dev/null 2>&1; then
     *) echo "不支持的架构：$ARCH"; exit 1 ;;
   esac
   VERSION="2.8.3"
+  echo "下载 webhook ${VERSION} (${WH_ARCH})..."
   curl -fsSL -o /tmp/webhook.tar.gz \
     "https://github.com/adnanh/webhook/releases/download/${VERSION}/webhook-${WH_ARCH}.tar.gz"
   tar -xzf /tmp/webhook.tar.gz -C /tmp
@@ -33,6 +34,8 @@ if [ -z "$WEBHOOK_SECRET" ]; then
   WEBHOOK_SECRET=$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)
 fi
 
+# GitHub 用 X-Hub-Signature-256，值为 "sha256=<hex>"
+# webhook 的 payload-hmac-sha256 规则会自动处理该格式
 cat > /etc/webhook/hooks.json <<EOF
 [
   {
@@ -48,7 +51,7 @@ cat > /etc/webhook/hooks.json <<EOF
             "secret": "$WEBHOOK_SECRET",
             "parameter": {
               "source": "header",
-              "name": "X-Gitee-Token"
+              "name": "X-Hub-Signature-256"
             }
           }
         },
@@ -72,7 +75,7 @@ echo "配置已写入 /etc/webhook/hooks.json"
 echo "===== [3/5] 创建 systemd 服务 ====="
 cat > /etc/systemd/system/webhook.service <<EOF
 [Unit]
-Description=Webhook receiver for weblog auto deploy
+Description=Webhook receiver for weblog auto deploy (GitHub)
 After=network-online.target docker.service
 Wants=network-online.target
 
@@ -103,14 +106,16 @@ cat <<INFO
 ========================================================
 Webhook 服务已启动，监听端口：$WEBHOOK_PORT
 
-请在代码托管平台配置 Webhook：
-  URL：        http://8.137.53.45:$WEBHOOK_PORT/hooks/weblog-deploy
-  Content-Type：application/json
-  密钥/密码：  $WEBHOOK_SECRET
-  触发事件：   Push（仅 main 分支）
+在 GitHub 仓库配置 Webhook：
+  仓库 → Settings → Webhooks → Add webhook
 
-⚠️ 请务必在阿里云安全组放行 $WEBHOOK_PORT 端口，
-   或只允许代码平台的回调 IP 访问。
+  Payload URL:   http://8.137.53.45:$WEBHOOK_PORT/hooks/weblog-deploy
+  Content type:  application/json
+  Secret:        $WEBHOOK_SECRET
+  Which events:  Just the push event
+  Active:        ✅
+
+⚠️ 请务必在阿里云安全组放行 $WEBHOOK_PORT 端口
 
 查看部署日志：
   tail -f /var/log/weblog-deploy.log

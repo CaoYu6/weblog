@@ -1,11 +1,10 @@
-# 前端门禁：类型检查 + 构建
-name: frontend-checks
+name: Frontend Checks
 
 on:
   pull_request:
     paths:
       - "frontend/**"
-      - ".gitee/workflows/**"
+      - ".github/workflows/**"
   push:
     branches: [main]
     paths:
@@ -14,19 +13,26 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: node:20-alpine
+    defaults:
+      run:
+        working-directory: frontend
     steps:
-      - name: 检出代码
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: 安装依赖
-        working-directory: frontend
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
         env:
           npm_config_registry: https://registry.npmmirror.com
         run: npm ci --no-audit --no-fund
 
-      - name: 类型检查与构建
-        working-directory: frontend
+      - name: Type check and build
         env:
           NEXT_PUBLIC_API_URL: https://caoyu.xin/api
           API_URL_INTERNAL: https://caoyu.xin/api
