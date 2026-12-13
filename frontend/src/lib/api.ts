@@ -164,9 +164,11 @@ export const getUserProfile = (username: string) =>
   fetchApi(`/users/${username}`) as Promise<User>;
 
 // 服务端渲染用：首页侧边栏需要展示博主资料，且对所有访客可见
+// 博主资料会被频繁修改（头像/昵称/简介），因此不做 ISR 缓存，
+// 保证保存后刷新首页立刻看到新内容。
 export const getUserProfileServer = (username: string) =>
   fetchApiServer(`/users/${username}`, {
-    next: { revalidate: 10 },
+    cache: "no-store",
   }) as Promise<User>;
 
 // ─── Articles ────────────────────────────────────────────────────────────────

@@ -202,15 +202,17 @@ function SettingsContent() {
           <div>
             <label htmlFor="avatarUrl" className="block text-sm font-medium text-gray-700 mb-1">
               头像地址
-              <span className="text-gray-400 font-normal ml-1">（也可直接粘贴图片链接）</span>
+              <span className="text-gray-400 font-normal ml-1">（上传后自动填写，也可粘贴外链）</span>
             </label>
             <input
               id="avatarUrl"
-              type="url"
+              // 不能用 type="url"：上传接口返回的是相对路径 /uploads/xxx，
+              // 浏览器的 URL 校验会拒绝它，导致表单无法提交。
+              type="text"
               value={form.avatarUrl}
               onChange={(e) => update("avatarUrl", e.target.value)}
               className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:border-blue-300 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
-              placeholder="https://example.com/avatar.jpg"
+              placeholder="/uploads/... 或 https://example.com/avatar.jpg"
             />
           </div>
 
