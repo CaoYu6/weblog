@@ -91,7 +91,7 @@ export function isAuthenticated(): boolean {
 async function fetchApi(path: string, options: RequestInit = {}) {
   const token = typeof window !== "undefined" ? getToken() : null;
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    "Content-Type": "application/json; charset=utf-8",
     ...(options.headers as Record<string, string>),
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -115,7 +115,7 @@ export async function fetchApiServer(
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
       ...(options.headers as Record<string, string>),
     },
   });

@@ -32,44 +32,52 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
     Page<Article> findByAuthorUsernameAndPublished(@Param("username") String username, Pageable pageable);
 
     /**
-     * 文章搜索：全文检索 + 模糊匹配双通道。
+     * 文章搜索：全文检索 + 模糊匹配双通道，支持多关键词（空格分隔）。
      *
-     * 1. 全文检索（search_vector @@ plainto_tsquery）：按词干匹配，命中相关度高
-     * 2. 模糊匹配（ILIKE %query%）：支持子串与前缀，例如输入 "spri" 也能命中 "Spring"
+     * 匹配规则（每个关键词都必须命中，可分别落在标题/正文/摘要中）：
+     *   - 全文检索 search_vector @@ plainto_tsquery
+     *   - 或 ILIKE %kw% 子串匹配，支持 "spri" 命中 "Spring"
      *
-     * 两者用 OR 合并，排序时优先全文命中，其次模糊命中，最后按时间倒序。
-     * 标题命中的权重高于正文。
+     * 排序：标题命中数多的优先 > 全文相关度 > 标题前缀命中 > 发布时间倒序
      */
     @Query(value = """
-        SELECT * FROM articles
-        WHERE status = 'published'
-          AND published_at IS NOT NULL
+        SELECT a.* FROM articles a
+        WHERE a.status = 'published'
+          AND a.published_at IS NOT NULL
           AND (
-                search_vector @@ plainto_tsquery('simple', :query)
-             OR title   ILIKE CONCAT('%', :query, '%') ESCAPE '\\'
-             OR content ILIKE CONCAT('%', :query, '%') ESCAPE '\\'
-             OR excerpt ILIKE CONCAT('%', :query, '%') ESCAPE '\\'
+            SELECT bool_and(
+                     a.search_vector @@ plainto_tsquery('simple', kw)
+                  OR a.title   ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
+                  OR a.content ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
+                  OR a.excerpt ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
+                 )
+            FROM unnest(CAST(:keywords AS text[])) AS kw
           )
         ORDER BY
-          -- 标题直接命中优先
-          (CASE WHEN title ILIKE CONCAT('%', :query, '%') ESCAPE '\\' THEN 0 ELSE 1 END),
+          -- 标题命中关键词的个数越多越靠前
+          (
+            SELECT COUNT(*)
+            FROM unnest(CAST(:keywords AS text[])) AS kw
+            WHERE a.title ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
+          ) DESC,
           -- 全文检索相关度
-          ts_rank(search_vector, plainto_tsquery('simple', :query)) DESC,
-          -- 标题以查询词开头的最优先
-          (CASE WHEN title ILIKE CONCAT(:query, '%') ESCAPE '\\' THEN 0 ELSE 1 END),
-          published_at DESC
+          ts_rank(a.search_vector, plainto_tsquery('simple', array_to_string(CAST(:keywords AS text[]), ' '))) DESC,
+          a.published_at DESC
         """,
         countQuery = """
-        SELECT COUNT(*) FROM articles
-        WHERE status = 'published'
-          AND published_at IS NOT NULL
+        SELECT COUNT(*) FROM articles a
+        WHERE a.status = 'published'
+          AND a.published_at IS NOT NULL
           AND (
-                search_vector @@ plainto_tsquery('simple', :query)
-             OR title   ILIKE CONCAT('%', :query, '%') ESCAPE '\\'
-             OR content ILIKE CONCAT('%', :query, '%') ESCAPE '\\'
-             OR excerpt ILIKE CONCAT('%', :query, '%') ESCAPE '\\'
+            SELECT bool_and(
+                     a.search_vector @@ plainto_tsquery('simple', kw)
+                  OR a.title   ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
+                  OR a.content ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
+                  OR a.excerpt ILIKE CONCAT('%', kw, '%') ESCAPE '\\'
+                 )
+            FROM unnest(CAST(:keywords AS text[])) AS kw
           )
         """,
         nativeQuery = true)
-    Page<Article> searchByQuery(@Param("query") String query, Pageable pageable);
+    Page<Article> searchByQuery(@Param("keywords") List<String> keywords, Pageable pageable);
 }

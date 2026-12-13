@@ -15,6 +15,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
@@ -30,14 +32,23 @@ public class SearchService {
             return Page.empty(pageable);
         }
 
-        // ILIKE 中的 % 和 _ 是通配符，用户输入它们会造成意外匹配。
-        // 这里转义为字面量，避免搜 "100%" 或 "user_name" 时行为异常。
-        String keyword = query.trim()
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
+        // 按空白切词，最多取前 5 个词参与匹配，避免超长查询拖慢数据库
+        String[] terms = query.trim().split("\\s+");
+        List<String> keywords = new ArrayList<>();
+        for (String t : terms) {
+            if (t.isBlank()) continue;
+            // ILIKE 中的 % 和 _ 是通配符，转义为字面量，
+            // 避免搜 "100%" 或 "user_name" 时行为异常。
+            keywords.add(t.replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_"));
+            if (keywords.size() >= 5) break;
+        }
+        if (keywords.isEmpty()) {
+            return Page.empty(pageable);
+        }
 
-        return articleRepository.searchByQuery(keyword, pageable).map(this::toSummary);
+        return articleRepository.searchByQuery(keywords, pageable).map(this::toSummary);
     }
 
     private ArticleSummary toSummary(Article a) {

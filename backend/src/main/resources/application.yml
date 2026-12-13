@@ -1,5 +1,11 @@
 server:
   port: ${SERVER_PORT:8080}
+  # 显式声明 UTF-8，避免中文在请求/响应环节被按 ISO-8859-1 解码成乱码
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
 
 spring:
   datasource:
