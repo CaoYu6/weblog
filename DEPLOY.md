@@ -1,4 +1,4 @@
-# Weblog 部署包 - 快速开始
+﻿# Weblog 部署包 - 快速开始
 
 ## 三步部署
 
@@ -81,3 +81,6 @@ docker exec weblog-nginx nginx -s reload
 **前端白屏 / API 报错**：检查 `.env` 中 `PUBLIC_BASE_URL=https://caoyu.xin`，改过需重新构建前端。
 
 **构建太慢**：脚本已配置 Docker 镜像加速；若仍慢，检查 `/etc/docker/daemon.json`。
+## 部署记录
+
+- 2025-12-14：配置 Webhook 自动部署，验证完整链路
