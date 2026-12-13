@@ -100,7 +100,7 @@ export default function ProfileCard({ user }: { user: ProfileUser | null }) {
             个人主页
           </Link>
           <a
-            href="https://github.com"
+            href="https://github.com/CaoYu6"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 text-sm text-gray-600 hover:text-blue-600 transition-colors"
