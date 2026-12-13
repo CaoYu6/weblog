@@ -7,6 +7,12 @@ RUN npm ci --no-audit --no-fund
 FROM node:20-alpine AS build
 WORKDIR /app
 ENV npm_config_registry=https://registry.npmmirror.com
+
+# NEXT_PUBLIC_* 变量在 next build 时会被内联进客户端 JS，
+# 必须在【构建阶段】提供，运行时再设置是无效的。
+ARG NEXT_PUBLIC_API_URL=/api
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

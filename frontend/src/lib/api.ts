@@ -1,4 +1,4 @@
-﻿// 浏览器端使用对外的公网地址；服务端（RSC）在 Docker 容器内必须走内部网络地址。
+// 浏览器端使用对外的公网地址；服务端（RSC）在 Docker 容器内必须走内部网络地址。
 // API_URL_INTERNAL 只在服务端可见，不会打进客户端 bundle。
 const BROWSER_API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api";
@@ -301,10 +301,13 @@ export async function uploadFile(file: File): Promise<string> {
   });
   if (!res.ok) throw new Error("Upload failed");
   const data = await res.json();
-  // 后端返回相对路径 /uploads/xxx，而图片由 8080 端口提供，
-  // 页面在 3000 端口，必须补全为绝对地址才能正常显示。
+  // 后端返回相对路径 /uploads/xxx。
+  // - 生产环境 API_URL 是相对路径 /api（同源），直接用 /uploads/xxx 即可，
+  //   Nginx 会把 /uploads/ 反代到后端。
+  // - 本地开发 API_URL 是绝对地址 http://localhost:8080/api，需要补全 origin。
   const url: string = data.url;
   if (url.startsWith("http")) return url;
+  if (!API_URL.startsWith("http")) return url;
   const origin = API_URL.replace(/\/api\/?$/, "");
   return `${origin}${url}`;
 }
