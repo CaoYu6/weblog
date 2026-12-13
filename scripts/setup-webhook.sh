@@ -19,12 +19,46 @@ if ! command -v webhook >/dev/null 2>&1; then
     *) echo "不支持的架构：$ARCH"; exit 1 ;;
   esac
   VERSION="2.8.3"
-  echo "下载 webhook ${VERSION} (${WH_ARCH})..."
-  curl -fsSL -o /tmp/webhook.tar.gz \
-    "https://github.com/adnanh/webhook/releases/download/${VERSION}/webhook-${WH_ARCH}.tar.gz"
-  tar -xzf /tmp/webhook.tar.gz -C /tmp
-  install -m 0755 "/tmp/webhook-${WH_ARCH}/webhook" /usr/local/bin/webhook
-  rm -rf /tmp/webhook.tar.gz "/tmp/webhook-${WH_ARCH}"
+
+  # 优先使用预先上传的本地二进制包，避免服务器无法访问 GitHub
+  LOCAL_PKG=""
+  for candidate in \
+      "${WEBHOOK_PKG:-}" \
+      "$APP_DIR/webhook.gz" \
+      "/root/webhook.gz" \
+      "/tmp/webhook.gz"; do
+    if [ -n "$candidate" ] && [ -f "$candidate" ]; then
+      LOCAL_PKG="$candidate"
+      break
+    fi
+  done
+
+  if [ -n "$LOCAL_PKG" ]; then
+    echo "使用本地包安装：$LOCAL_PKG"
+    case "$LOCAL_PKG" in
+      *.gz)
+        gunzip -c "$LOCAL_PKG" > /usr/local/bin/webhook
+        ;;
+      *.tar.gz)
+        tar -xzf "$LOCAL_PKG" -C /tmp
+        install -m 0755 "/tmp/webhook-${WH_ARCH}/webhook" /usr/local/bin/webhook
+        rm -rf "/tmp/webhook-${WH_ARCH}"
+        ;;
+      *)
+        install -m 0755 "$LOCAL_PKG" /usr/local/bin/webhook
+        ;;
+    esac
+    chmod 0755 /usr/local/bin/webhook
+  else
+    echo "服务器上未找到本地包，尝试从 GitHub 下载..."
+    echo "（国内网络通常很慢，建议先用 scp 上传 webhook.gz 到 /root/）"
+    curl -fL --retry 3 --connect-timeout 20 --max-time 300 \
+      -o /tmp/webhook.tar.gz \
+      "https://github.com/adnanh/webhook/releases/download/${VERSION}/webhook-${WH_ARCH}.tar.gz"
+    tar -xzf /tmp/webhook.tar.gz -C /tmp
+    install -m 0755 "/tmp/webhook-${WH_ARCH}/webhook" /usr/local/bin/webhook
+    rm -rf /tmp/webhook.tar.gz "/tmp/webhook-${WH_ARCH}"
+  fi
 fi
 webhook --version | head -1
 
