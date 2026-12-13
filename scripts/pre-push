@@ -36,34 +36,47 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     CHANGED=$(git diff --name-only "$remote_sha" "$local_sha")
   fi
 
-  # ---- 后端：改了 Java 就编译 ----
+  # ---- 后端：改了 Java 就编译（工具缺失时跳过，交给 CI 兜底） ----
   if echo "$CHANGED" | grep -q "^backend/"; then
-    echo ">>> 后端有改动，编译检查中..."
-    if ! (cd backend && ./mvnw -B -q compile 2>/dev/null || mvn -B -q compile); then
-      echo "❌ 后端编译失败"
-      failed=1
+    if command -v mvn >/dev/null 2>&1 || [ -x backend/mvnw ]; then
+      echo ">>> 后端有改动，编译检查中..."
+      if ! (cd backend && ( [ -x mvnw ] && ./mvnw -B -q compile || mvn -B -q compile )); then
+        echo "❌ 后端编译失败"
+        failed=1
+      else
+        echo "✅ 后端编译通过"
+      fi
     else
-      echo "✅ 后端编译通过"
+      echo "⏭  跳过后端编译（本机未安装 Maven，将由 GitHub Actions 校验）"
     fi
   fi
 
-  # ---- 前端：改了 ts/tsx 就类型检查 ----
+  # ---- 前端：改了 ts/tsx 就类型检查（依赖缺失时跳过） ----
   if echo "$CHANGED" | grep -Eq "^frontend/.*\.(ts|tsx)$"; then
-    echo ">>> 前端有改动，类型检查中..."
-    if ! (cd frontend && npx tsc --noEmit); then
-      echo "❌ 前端类型检查失败"
-      failed=1
+    if command -v npx >/dev/null 2>&1 && [ -d frontend/node_modules ]; then
+      echo ">>> 前端有改动，类型检查中..."
+      if ! (cd frontend && npx tsc --noEmit); then
+        echo "❌ 前端类型检查失败"
+        failed=1
+      else
+        echo "✅ 前端类型检查通过"
+      fi
     else
-      echo "✅ 前端类型检查通过"
+      echo "⏭  跳过前端类型检查（未安装 Node 依赖，将由 GitHub Actions 校验）"
     fi
   fi
 
   # ---- 禁止直接推送 main（团队规范） ----
-  if [ "${ALLOW_PUSH_MAIN:-0}" != "1" ]; then
+  # 单人项目可通过 git config weblog.allowPushMain 1 关闭此提醒
+  ALLOW_CFG=$(git config --bool weblog.allowPushMain 2>/dev/null || echo "false")
+  if [ "$ALLOW_CFG" != "true" ] && [ "${ALLOW_PUSH_MAIN:-0}" != "1" ]; then
     echo ""
     echo "⚠️  你正在直接推送 $PROTECTED_BRANCH 分支。"
-    echo "   规范流程：push 到功能分支 → 提 PR/MR → 门禁通过后合并。"
-    echo "   如确需直推，请设置 ALLOW_PUSH_MAIN=1 后重试："
+    echo "   规范流程：push 到功能分支 → 提 PR → 门禁通过后合并。"
+    echo ""
+    echo "   若你是单人项目、确认要走直推，可永久关闭该提醒："
+    echo "     git config weblog.allowPushMain 1"
+    echo "   本次临时放行："
     echo "     ALLOW_PUSH_MAIN=1 git push"
     failed=1
   fi
