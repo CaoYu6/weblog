@@ -13,6 +13,10 @@ ENV npm_config_registry=https://registry.npmmirror.com
 ARG NEXT_PUBLIC_API_URL=/api
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 
+# 站点主人用户名：决定首页左侧个人卡片展示谁的资料
+ARG NEXT_PUBLIC_OWNER_USERNAME=caoyu
+ENV NEXT_PUBLIC_OWNER_USERNAME=${NEXT_PUBLIC_OWNER_USERNAME}
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

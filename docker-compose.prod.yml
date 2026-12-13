@@ -49,6 +49,8 @@ services:
         # 必须通过 build.args 传入，写成 environment 是无效的。
         # 使用同源相对路径 /api，由 Nginx 反代到后端，天然规避 CORS。
         NEXT_PUBLIC_API_URL: /api
+        # 站点主人，决定左侧个人卡片展示谁的资料
+        NEXT_PUBLIC_OWNER_USERNAME: caoyu
     container_name: weblog-frontend
     restart: unless-stopped
     depends_on:

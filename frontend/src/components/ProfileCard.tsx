@@ -13,8 +13,16 @@ export interface ProfileUser {
 
 const TECH_STACK = ["Java", "Spring Boot", "PostgreSQL", "Next.js", "Docker"];
 
+/**
+ * 站点主人资料卡片。
+ *
+ * 注意：本组件只负责展示传入的 user，不读取任何登录态。
+ * 左侧卡片必须永远显示站点主人（caoyu）的资料，
+ * 不能因为访问者登录成其他人就切换成对方的信息。
+ */
 export default function ProfileCard({ user }: { user: ProfileUser | null }) {
-  // 资料缺失时给出兜底展示，保证首页永远可渲染
+  // 资料加载失败时的降级展示。
+  // 这里不能回退到"当前登录用户"，否则会违背"左侧永远是站点主人"的约定。
   const nickname = user?.nickname || user?.username || "草鱼";
   const username = user?.username || "caoyu";
   const bio =

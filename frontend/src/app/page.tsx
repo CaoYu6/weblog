@@ -11,8 +11,9 @@ import {
   Category,
 } from "@/lib/api";
 
-// 站点归属于固定博主，所有访客都能看到左侧个人介绍
-const OWNER_USERNAME = "caoyu";
+// 站点主人：左侧个人信息卡片永远展示这个人的资料，
+// 与当前是谁登录无关。可通过环境变量覆盖，避免改代码。
+const OWNER_USERNAME = process.env.NEXT_PUBLIC_OWNER_USERNAME || "caoyu";
 
 interface Props {
   searchParams: { page?: string; category?: string; tag?: string };
