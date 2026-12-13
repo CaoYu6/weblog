@@ -29,7 +29,15 @@ public class SearchService {
         if (query == null || query.isBlank()) {
             return Page.empty(pageable);
         }
-        return articleRepository.searchByQuery(query.trim(), pageable).map(this::toSummary);
+
+        // ILIKE 中的 % 和 _ 是通配符，用户输入它们会造成意外匹配。
+        // 这里转义为字面量，避免搜 "100%" 或 "user_name" 时行为异常。
+        String keyword = query.trim()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+
+        return articleRepository.searchByQuery(keyword, pageable).map(this::toSummary);
     }
 
     private ArticleSummary toSummary(Article a) {
