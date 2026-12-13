@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: weblog-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: weblog
+      POSTGRES_USER: weblog
+      POSTGRES_PASSWORD: weblog_secret_change_me
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weblog"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: weblog-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/weblog
+      SPRING_DATASOURCE_USERNAME: weblog
+      SPRING_DATASOURCE_PASSWORD: weblog_secret_change_me
+      JWT_SECRET: change-me-to-a-random-string-in-production
+      SERVER_PORT: 8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads:/app/uploads
+
+  frontend:
+    build: ./frontend
+    container_name: weblog-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      # 浏览器端（客户端组件）使用：用户浏览器访问宿主机映射端口
+      NEXT_PUBLIC_API_URL: http://localhost:8080/api
+      # 服务端渲染（RSC）在容器内使用：走 docker 网络，不能是 localhost
+      API_URL_INTERNAL: http://backend:8080/api
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  uploads:

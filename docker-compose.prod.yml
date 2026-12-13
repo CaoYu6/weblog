@@ -1,0 +1,83 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: weblog-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: weblog
+      POSTGRES_USER: ${DB_USER:-weblog}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    # 生产环境不对外暴露数据库端口，仅容器网络内可访问
+    expose:
+      - "5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-weblog}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - weblog
+
+  backend:
+    build: ./backend
+    container_name: weblog-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/weblog
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-weblog}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      SERVER_PORT: 8080
+    # 不直接暴露到公网，全部经由 Nginx 反代
+    expose:
+      - "8080"
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      - weblog
+
+  frontend:
+    build: ./frontend
+    container_name: weblog-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      # 浏览器端：通过域名访问，走同域名的 /api
+      NEXT_PUBLIC_API_URL: ${PUBLIC_BASE_URL}/api
+      # 服务端渲染：容器内直接访问后端
+      API_URL_INTERNAL: http://backend:8080/api
+    expose:
+      - "3000"
+    networks:
+      - weblog
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: weblog-nginx
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certbot/conf:/etc/letsencrypt:ro
+      - ./nginx/certbot/www:/var/www/certbot:ro
+    networks:
+      - weblog
+
+volumes:
+  pgdata:
+  uploads:
+
+networks:
+  weblog:
+    driver: bridge

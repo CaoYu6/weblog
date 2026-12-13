@@ -1,0 +1,83 @@
+#!/bin/sh
+# ============================================================
+#  pre-push 钩子：推送前在本地跑一遍门禁
+#
+#  这是「个人防线」，不是「团队门禁」：
+#  git push --no-verify 可以绕过它。
+#  真正的门禁必须在服务端 CI（见 .gitee/workflows/）。
+#
+#  安装：把本文件放到 .git/hooks/pre-push 并 chmod +x
+# ============================================================
+
+PROTECTED_BRANCH="main"
+ZERO_SHA="0000000000000000000000000000000000000000"
+failed=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # 删除远端分支的推送不做校验
+  if [ "$local_sha" = "$ZERO_SHA" ]; then
+    continue
+  fi
+
+  # 只保护 main
+  if [ "$remote_ref" != "refs/heads/$PROTECTED_BRANCH" ]; then
+    continue
+  fi
+
+  echo ""
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo " 推送到 $PROTECTED_BRANCH 前执行本地校验"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+  # 计算本次推送涉及的文件
+  if [ "$remote_sha" = "$ZERO_SHA" ]; then
+    CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git ls-files)
+  else
+    CHANGED=$(git diff --name-only "$remote_sha" "$local_sha")
+  fi
+
+  # ---- 后端：改了 Java 就编译 ----
+  if echo "$CHANGED" | grep -q "^backend/"; then
+    echo ">>> 后端有改动，编译检查中..."
+    if ! (cd backend && ./mvnw -B -q compile 2>/dev/null || mvn -B -q compile); then
+      echo "❌ 后端编译失败"
+      failed=1
+    else
+      echo "✅ 后端编译通过"
+    fi
+  fi
+
+  # ---- 前端：改了 ts/tsx 就类型检查 ----
+  if echo "$CHANGED" | grep -Eq "^frontend/.*\.(ts|tsx)$"; then
+    echo ">>> 前端有改动，类型检查中..."
+    if ! (cd frontend && npx tsc --noEmit); then
+      echo "❌ 前端类型检查失败"
+      failed=1
+    else
+      echo "✅ 前端类型检查通过"
+    fi
+  fi
+
+  # ---- 禁止直接推送 main（团队规范） ----
+  if [ "${ALLOW_PUSH_MAIN:-0}" != "1" ]; then
+    echo ""
+    echo "⚠️  你正在直接推送 $PROTECTED_BRANCH 分支。"
+    echo "   规范流程：push 到功能分支 → 提 PR/MR → 门禁通过后合并。"
+    echo "   如确需直推，请设置 ALLOW_PUSH_MAIN=1 后重试："
+    echo "     ALLOW_PUSH_MAIN=1 git push"
+    failed=1
+  fi
+done
+
+if [ "$failed" -ne 0 ]; then
+  echo ""
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo " ❌ 校验未通过，推送已中止"
+  echo "    （紧急情况可用 git push --no-verify 跳过）"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  exit 1
+fi
+
+echo ""
+echo "✅ 本地校验通过"
+exit 0

@@ -1,0 +1,48 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/weblog}
+    username: ${SPRING_DATASOURCE_USERNAME:weblog}
+    password: ${SPRING_DATASOURCE_PASSWORD:weblog_secret_change_me}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_batch_fetch_size: 16
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+
+jwt:
+  secret: ${JWT_SECRET:weblog-secret-change-me}
+  expiration: 86400000  # 24 hours in milliseconds
+
+upload:
+  dir: ./uploads
+  allowed-extensions: jpg,jpeg,png,gif,webp
+  max-size: 5242880  # 5MB in bytes
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    com.weblog: DEBUG

@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-gray-50 text-gray-900 antialiased;
+}
+
+/* Prose styles for markdown content */
+.prose h1 { @apply text-3xl font-bold mb-4 mt-8; }
+.prose h2 { @apply text-2xl font-semibold mb-3 mt-6; }
+.prose h3 { @apply text-xl font-semibold mb-2 mt-4; }
+.prose p  { @apply mb-4 leading-relaxed; }
+.prose a  { @apply text-blue-600 hover:underline; }
+.prose code { @apply bg-gray-100 px-1.5 py-0.5 rounded text-sm font-mono; }
+.prose pre { @apply bg-gray-900 text-gray-100 p-4 rounded-lg overflow-x-auto mb-4; }
+.prose pre code { @apply bg-transparent p-0 text-gray-100; }
+.prose blockquote { @apply border-l-4 border-gray-300 pl-4 italic text-gray-600 my-4; }
+.prose ul { @apply list-disc pl-6 mb-4 space-y-1; }
+.prose ol { @apply list-decimal pl-6 mb-4 space-y-1; }
+.prose li { @apply leading-relaxed; }
+.prose img { @apply rounded-lg max-w-full h-auto my-4; }
+.prose table { @apply w-full border-collapse mb-4; }
+.prose th { @apply border border-gray-200 px-4 py-2 bg-gray-50 font-semibold text-left; }
+.prose td { @apply border border-gray-200 px-4 py-2; }
+.prose hr { @apply border-gray-200 my-8; }
+.prose strong { @apply font-semibold; }

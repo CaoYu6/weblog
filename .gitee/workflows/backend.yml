@@ -1,0 +1,48 @@
+# 后端门禁：编译 + 测试
+# 供 CI 与本地 pre-push 共用
+name: backend-checks
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".gitee/workflows/**"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    container: maven:3.9-eclipse-temurin-21
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置阿里云 Maven 镜像
+        run: |
+          mkdir -p /root/.m2
+          cat > /root/.m2/settings.xml <<'EOF'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>aliyun</id>
+                <mirrorOf>central</mirrorOf>
+                <url>https://maven.aliyun.com/repository/public</url>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
+      - name: 编译并运行测试
+        working-directory: backend
+        run: mvn -B clean verify
+
+      - name: 上传测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: backend/target/surefire-reports/
+          retention-days: 7
