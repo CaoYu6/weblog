@@ -51,18 +51,20 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     fi
   fi
 
-  # ---- 前端：改了 ts/tsx 就类型检查（依赖缺失时跳过） ----
+  # ---- 前端：改了 ts/tsx 就类型检查 ----
   if echo "$CHANGED" | grep -Eq "^frontend/.*\.(ts|tsx)$"; then
-    if command -v npx >/dev/null 2>&1 && [ -d frontend/node_modules ]; then
+    if [ -f frontend/node_modules/typescript/bin/tsc ]; then
       echo ">>> 前端有改动，类型检查中..."
-      if ! (cd frontend && npx tsc --noEmit); then
+      # 直接调用本地 tsc，避免 npx 在 Windows Git Bash 下解析路径出错
+      if ! node frontend/node_modules/typescript/bin/tsc \
+             --noEmit --project frontend/tsconfig.json; then
         echo "❌ 前端类型检查失败"
         failed=1
       else
         echo "✅ 前端类型检查通过"
       fi
     else
-      echo "⏭  跳过前端类型检查（未安装 Node 依赖，将由 GitHub Actions 校验）"
+      echo "⏭  跳过前端类型检查（未安装依赖，将由 GitHub Actions 校验）"
     fi
   fi
 
